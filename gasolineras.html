@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>GasoApp – Carburantes España</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:#f5f7fa;--white:#fff;--surface:#fff;--surface2:#f0f2f7;--border:#e8ecf2;--border2:#d0d7e3;
+  --text:#0f1923;--text2:#4a5568;--text3:#8896a9;
+  --accent:#ff5a1f;--accent-light:#fff2ee;--accent2:#2563eb;--accent2-light:#eff6ff;
+  --green:#10b981;--green-light:#ecfdf5;--yellow:#f59e0b;--yellow-light:#fffbeb;--red:#ef4444;
+  --shadow-sm:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
+  --shadow:0 4px 16px rgba(0,0,0,.08),0 2px 6px rgba(0,0,0,.04);
+  --shadow-lg:0 12px 40px rgba(0,0,0,.12),0 4px 12px rgba(0,0,0,.06);
+  --radius:20px;--radius-sm:12px;--radius-xs:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;font-size:14px}
+.app-header{background:rgba(255,255,255,.88);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:0 20px;position:sticky;top:0;z-index:1000}
+.header-top{display:flex;align-items:center;justify-content:space-between;padding:14px 0 12px;gap:12px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),#ff8c42);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 4px 12px rgba(255,90,31,.35)}
+.brand-name{font-size:18px;font-weight:800;letter-spacing:-.5px}
+.brand-name span{color:var(--accent)}
+.loc-pill{display:flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:30px;padding:6px 12px 6px 8px;font-size:12px;font-weight:500;color:var(--text2);min-width:0;max-width:180px;cursor:pointer;transition:background .2s}
+.loc-pill:hover{background:var(--border)}
+.loc-dot{width:8px;height:8px;border-radius:50%;background:var(--text3);flex-shrink:0;transition:background .3s}
+.loc-dot.active{background:var(--green);box-shadow:0 0 0 3px rgba(16,185,129,.2)}
+.loc-dot.loading{background:var(--yellow);animation:blink 1s ease infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.loc-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.nav-tabs::-webkit-scrollbar{display:none}
+.nav-tab{flex-shrink:0;display:flex;align-items:center;gap:5px;padding:9px 14px;border:none;background:transparent;color:var(--text3);font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;border-bottom:2.5px solid transparent;transition:all .2s;white-space:nowrap}
+.nav-tab:hover{color:var(--text2)}
+.nav-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-icon{font-size:15px}
+main{padding:0}
+.tab-panel{display:none;animation:fadeUp .25s ease both}
+.tab-panel.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.search-section{padding:16px 20px;background:var(--white);border-bottom:1px solid var(--border)}
+.search-row{display:flex;gap:8px;flex-wrap:wrap}
+.select-wrap{position:relative;flex:1;min-width:150px}
+.select-wrap::after{content:'▾';position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:12px;pointer-events:none}
+.app-select,.app-input{width:100%;padding:11px 32px 11px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;font-weight:500;outline:none;appearance:none;transition:border-color .2s,background .2s}
+.app-input{padding-right:14px}
+.app-select:focus,.app-input:focus{border-color:var(--accent);background:var(--white)}
+.btn-primary{display:flex;align-items:center;gap:6px;padding:11px 18px;background:var(--accent);color:white;border:none;border-radius:var(--radius-sm);font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;transition:opacity .2s,transform .15s,box-shadow .2s;box-shadow:0 4px 12px rgba(255,90,31,.3)}
+.btn-primary:hover{opacity:.92;box-shadow:0 6px 18px rgba(255,90,31,.35)}
+.btn-primary:active{transform:scale(.97)}
+.btn-primary:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+.search-input-wrap{position:relative;flex:1}
+.search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--text3);pointer-events:none}
+.search-input-wrap .app-input{padding-left:36px}
+.stats-bar{display:flex;gap:10px;padding:12px 20px;background:var(--white);border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none}
+.stats-bar::-webkit-scrollbar{display:none}
+.stat-pill{flex-shrink:0;display:flex;align-items:center;gap:7px;background:var(--surface2);border:1px solid var(--border);border-radius:30px;padding:6px 12px;font-size:12px;font-weight:600;color:var(--text2);white-space:nowrap}
+.stat-pill .stat-val{color:var(--text);font-weight:700}
+.stat-pill.green{background:var(--green-light);border-color:rgba(16,185,129,.2);color:var(--green)}
+.stat-pill.green .stat-val{color:var(--green)}
+.stat-pill.orange{background:var(--accent-light);border-color:rgba(255,90,31,.2);color:var(--accent)}
+.stat-pill.orange .stat-val{color:var(--accent)}
+.stat-pill.blue{background:var(--accent2-light);border-color:rgba(37,99,235,.2);color:var(--accent2)}
+.stat-pill.blue .stat-val{color:var(--accent2)}
+#map-container{position:relative;height:340px;border-bottom:1px solid var(--border)}
+#map{height:100%;width:100%}
+.map-overlay-btn{position:absolute;bottom:16px;right:16px;z-index:999;background:var(--white);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 14px;font-family:'Plus Jakarta Sans',sans-serif;font-size:12px;font-weight:700;color:var(--text);cursor:pointer;box-shadow:var(--shadow);display:flex;align-items:center;gap:5px;transition:background .2s}
+.map-overlay-btn:hover{background:var(--surface2)}
+.cards-section{padding:16px 20px}
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.section-title{font-size:16px;font-weight:800;letter-spacing:-.3px}
+.section-badge{font-size:11px;font-weight:700;background:var(--surface2);color:var(--text3);border-radius:20px;padding:3px 10px}
+.cards-list{display:flex;flex-direction:column;gap:10px}
+.estation-card{background:var(--white);border:1.5px solid var(--border);border-radius:var(--radius);padding:16px;cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .15s;animation:fadeUp .3s ease both;position:relative;overflow:hidden}
+.estation-card:hover{border-color:var(--accent);box-shadow:var(--shadow);transform:translateY(-1px)}
+.estation-card.fav{border-color:var(--yellow)}
+.estation-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px}
+.estation-main{flex:1;min-width:0}
+.estation-rotulo{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-light);border-radius:6px;padding:3px 8px;margin-bottom:6px;text-transform:uppercase;letter-spacing:.3px}
+.estation-address{font-size:14px;font-weight:700;line-height:1.3;color:var(--text);margin-bottom:4px}
+.estation-location{font-size:12px;color:var(--text3);font-weight:500}
+.estation-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.fav-btn{background:none;border:none;cursor:pointer;font-size:18px;padding:2px;opacity:.4;transition:opacity .2s,transform .2s;line-height:1}
+.fav-btn:hover{opacity:1;transform:scale(1.2)}
+.fav-btn.active{opacity:1}
+.cheapest-badge{font-size:10px;font-weight:800;background:var(--green-light);color:var(--green);border-radius:6px;padding:3px 7px;text-transform:uppercase;letter-spacing:.5px}
+.prices-grid{display:flex;gap:6px;flex-wrap:wrap}
+.price-tag{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-xs);padding:6px 10px;min-width:72px;text-align:center;transition:background .2s}
+.price-tag:hover{background:var(--border)}
+.price-tag .pt-name{font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px}
+.price-tag .pt-val{font-size:14px;font-weight:800;color:var(--text)}
+.price-tag.best-price{background:var(--green-light);border-color:rgba(16,185,129,.3)}
+.price-tag.best-price .pt-val{color:var(--green)}
+.price-tag.worst-price{background:#fff5f5;border-color:rgba(239,68,68,.2)}
+.price-tag.worst-price .pt-val{color:var(--red)}
+.estation-footer{display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+.horario-text{font-size:11px;color:var(--text3);font-weight:500;display:flex;align-items:center;gap:4px}
+.open-map-btn{font-size:11px;font-weight:700;color:var(--accent2);background:var(--accent2-light);border:none;border-radius:6px;padding:4px 10px;cursor:pointer;transition:opacity .2s}
+.open-map-btn:hover{opacity:.8}
+.chart-section{padding:16px 20px;background:var(--white);border-top:1px solid var(--border);margin-top:4px}
+.chart-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.chart-title{font-size:15px;font-weight:800}
+.chart-subtitle{font-size:12px;color:var(--text3);margin-top:2px}
+.chart-wrap{position:relative;height:200px}
+.empty-favs{text-align:center;padding:50px 20px}
+.empty-favs .icon{font-size:48px;margin-bottom:14px}
+.empty-favs .title{font-size:17px;font-weight:800;margin-bottom:8px}
+.empty-favs .sub{font-size:13px;color:var(--text3);line-height:1.6}
+.state-box{text-align:center;padding:50px 20px}
+.state-box .state-icon{font-size:44px;margin-bottom:14px;display:block}
+.state-box .state-title{font-size:16px;font-weight:800;margin-bottom:6px}
+.state-box .state-sub{font-size:13px;color:var(--text3);line-height:1.6}
+.spinner-wrap{display:flex;flex-direction:column;align-items:center;padding:60px 20px;gap:16px}
+.spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner-text{font-size:13px;color:var(--text3);font-weight:500}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--text);color:white;border-radius:30px;padding:10px 20px;font-size:13px;font-weight:600;z-index:9999;transition:transform .3s cubic-bezier(.34,1.56,.64,1);pointer-events:none;white-space:nowrap;box-shadow:var(--shadow-lg)}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.show-more-btn{width:100%;padding:12px;background:var(--surface2);border:1.5px dashed var(--border2);border-radius:var(--radius-sm);color:var(--text2);font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;transition:background .2s;margin-top:4px}
+.show-more-btn:hover{background:var(--border)}
+input[type=date].app-input{padding-right:14px;color-scheme:light}
+.maritimo-card{background:var(--white);border:1.5px solid var(--border);border-radius:var(--radius);padding:16px;animation:fadeUp .3s ease both}
+.maritimo-card-header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.maritimo-icon{width:38px;height:38px;background:var(--accent2-light);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.maritimo-name{font-size:14px;font-weight:700}
+.maritimo-sub{font-size:12px;color:var(--text3)}
+.leaflet-popup-content-wrapper{border-radius:14px!important;box-shadow:var(--shadow-lg)!important;font-family:'Plus Jakarta Sans',sans-serif!important}
+.leaflet-popup-content{font-size:13px!important}
+.popup-name{font-weight:800;font-size:14px;margin-bottom:4px}
+.popup-addr{color:var(--text3);font-size:12px;margin-bottom:8px}
+.popup-prices{display:flex;gap:6px;flex-wrap:wrap}
+.popup-price{background:var(--surface2);border-radius:6px;padding:4px 8px;font-size:12px;font-weight:700}
+@media(max-width:420px){.header-top{padding:12px 0 10px}.brand-name{font-size:16px}.cards-section,.search-section{padding:12px 14px}}
+</style>
+</head>
+<body>
+<header class="app-header">
+  <div class="header-top">
+    <div class="brand">
+      <div class="brand-icon">⛽</div>
+      <div class="brand-name">Gaso<span>App</span></div>
+    </div>
+    <div class="loc-pill" onclick="retryGeo()">
+      <div class="loc-dot loading" id="locDot"></div>
+      <span class="loc-name" id="locName">Localizando...</span>
+    </div>
+  </div>
+  <nav class="nav-tabs">
+    <button class="nav-tab active" onclick="showTab('estaciones')"><span class="tab-icon">🏪</span> Estaciones</button>
+    <button class="nav-tab" onclick="showTab('maritimos')"><span class="tab-icon">⚓</span> Marítimos</button>
+    <button class="nav-tab" onclick="showTab('historico')"><span class="tab-icon">📅</span> Histórico</button>
+    <button class="nav-tab" onclick="showTab('favoritos')"><span class="tab-icon">⭐</span> Favoritos</button>
+  </nav>
+</header>
+<main>
+<!-- ESTACIONES -->
+<div id="tab-estaciones" class="tab-panel active">
+  <div class="search-section">
+    <div class="search-row">
+      <div class="select-wrap"><select class="app-select" id="selCCAA" onchange="onCCAAChange()"><option value="">Comunidad autónoma...</option></select></div>
+      <div class="search-input-wrap"><span class="search-icon">🔍</span><input class="app-input" id="inputBuscar" type="text" placeholder="Buscar gasolinera..." oninput="filtrarTarjetas()"></div>
+      <button class="btn-primary" id="btnBuscar" onclick="buscarEstaciones()" disabled>Buscar</button>
+    </div>
+  </div>
+  <div id="statsBar" class="stats-bar" style="display:none">
+    <div class="stat-pill blue">🏪 <span class="stat-val" id="statTotal">–</span> estaciones</div>
+    <div class="stat-pill green">✅ Mín 95: <span class="stat-val" id="statMin95">–</span> €</div>
+    <div class="stat-pill orange">📈 Máx 95: <span class="stat-val" id="statMax95">–</span> €</div>
+    <div class="stat-pill">📊 Media: <span class="stat-val" id="statMedia95">–</span> €</div>
+  </div>
+  <div id="map-container" style="display:none"><div id="map"></div><button class="map-overlay-btn" onclick="centrarMapa()">📍 Mi ubicación</button></div>
+  <div class="chart-section" id="chartSection" style="display:none">
+    <div class="chart-header"><div><div class="chart-title">Distribución de precios</div><div class="chart-subtitle">Gasolina 95 · 20 estaciones más baratas</div></div></div>
+    <div class="chart-wrap"><canvas id="myChart"></canvas></div>
+  </div>
+  <div class="cards-section">
+    <div class="section-header"><div class="section-title">Resultados</div><div class="section-badge" id="badgeCount"></div></div>
+    <div class="cards-list" id="listaEstaciones"><div class="state-box"><span class="state-icon">🗺️</span><div class="state-title">Selecciona una comunidad</div><div class="state-sub">Detectaremos tu comunidad autónoma<br>automáticamente al cargar la app</div></div></div>
+    <button class="show-more-btn" id="btnVerMas" onclick="verMas()" style="display:none">Ver más estaciones ↓</button>
+  </div>
+</div>
+<!-- MARITIMOS -->
+<div id="tab-maritimos" class="tab-panel">
+  <div class="search-section">
+    <div class="search-row">
+      <div class="select-wrap"><select class="app-select" id="selProvincia"><option value="">Selecciona provincia...</option></select></div>
+      <button class="btn-primary" id="btnMaritimos" onclick="buscarMaritimos()" disabled>Buscar</button>
+    </div>
+  </div>
+  <div class="cards-section">
+    <div class="section-header"><div class="section-title">Postes marítimos</div><div class="section-badge" id="badgeMaritimos"></div></div>
+    <div class="cards-list" id="listaMaritimos"><div class="state-box"><span class="state-icon">⚓</span><div class="state-title">Selecciona una provincia</div><div class="state-sub">Las provincias interiores pueden no<br>tener postes marítimos disponibles</div></div></div>
+  </div>
+</div>
+<!-- HISTORICO -->
+<div id="tab-historico" class="tab-panel">
+  <div class="search-section">
+    <div class="search-row">
+      <div class="select-wrap"><select class="app-select" id="selCCAAHist"><option value="">Comunidad autónoma...</option></select></div>
+      <input type="date" class="app-input" id="fechaHist" style="flex:1;min-width:130px">
+      <button class="btn-primary" id="btnHistorico" onclick="buscarHistorico()" disabled>Buscar</button>
+    </div>
+  </div>
+  <div class="chart-section" id="chartHistSection" style="display:none">
+    <div class="chart-header"><div><div class="chart-title">Comparativa de precios</div><div class="chart-subtitle" id="chartHistSubtitle">Media por tipo de carburante</div></div></div>
+    <div class="chart-wrap"><canvas id="chartHist"></canvas></div>
+  </div>
+  <div class="cards-section">
+    <div class="section-header"><div class="section-title">Precios históricos</div><div class="section-badge" id="badgeHistorico"></div></div>
+    <div class="cards-list" id="listaHistorico"><div class="state-box"><span class="state-icon">📅</span><div class="state-title">Selecciona comunidad y fecha</div><div class="state-sub">Consulta los precios de carburantes<br>en cualquier día pasado</div></div></div>
+    <button class="show-more-btn" id="btnVerMasHist" onclick="verMasHist()" style="display:none">Ver más estaciones ↓</button>
+  </div>
+</div>
+<!-- FAVORITOS -->
+<div id="tab-favoritos" class="tab-panel">
+  <div class="cards-section">
+    <div class="section-header"><div class="section-title">Mis favoritas</div><div class="section-badge" id="badgeFavs"></div></div>
+    <div class="cards-list" id="listaFavoritos"></div>
+  </div>
+</div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const BASE='https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes';
+async function proxyFetch(url){
+  const r=await fetch('https://gasoapp-proxy.onrender.com/api?url='+encodeURIComponent(url),{signal:AbortSignal.timeout(20000)});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return await r.json();
+}
+let ccaaList=[],provList=[],allEstaciones=[],visibleCount=40,allHistorico=[],visibleCountHist=40;
+let mapInstance=null,markersLayer=null,userLat=null,userLon=null;
+let favs=JSON.parse(localStorage.getItem('gasoFavs')||'[]');
+let chartInstance=null,chartHistInstance=null;
+
+function price(s){if(!s||s==='')return null;return parseFloat(s.replace(',','.'))}
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)}
+
+function showTab(name){
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  const map={'estaciones':0,'maritimos':1,'historico':2,'favoritos':3};
+  document.querySelectorAll('.nav-tab')[map[name]]?.classList.add('active');
+  if(name==='favoritos')renderFavs();
+  if(name==='estaciones'&&mapInstance)setTimeout(()=>mapInstance.invalidateSize(),50);
+}
+
+function retryGeo(){
+  document.getElementById('locDot').className='loc-dot loading';
+  document.getElementById('locName').textContent='Localizando...';
+  navigator.geolocation?.getCurrentPosition(onGeoOK,onGeoErr,{enableHighAccuracy:true,timeout:10000});
+}
+
+async function onGeoOK(pos){
+  userLat=pos.coords.latitude;userLon=pos.coords.longitude;
+  try{
+    const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${userLat}&lon=${userLon}&format=json&accept-language=es`);
+    const d=await r.json();
+    const city=d.address?.city||d.address?.town||d.address?.village||'';
+    document.getElementById('locName').textContent=city||`${userLat.toFixed(3)},${userLon.toFixed(3)}`;
+  }catch{document.getElementById('locName').textContent=`${userLat.toFixed(4)},${userLon.toFixed(4)}`}
+  document.getElementById('locDot').className='loc-dot active';
+  loadLists();
+  autoSelectCCAA();
+}
+
+function onGeoErr(){
+  document.getElementById('locDot').className='loc-dot';
+  document.getElementById('locName').textContent='Sin ubicación';
+  loadLists();
+}
+
+function autoSelectCCAA(){
+  const cc={'01':[37.38,-5.99],'02':[41.65,-0.88],'03':[43.36,-5.84],'04':[39.57,2.65],'05':[28.10,-15.41],'06':[43.46,-3.81],'07':[39.86,-4.02],'08':[41.65,-4.72],'09':[41.38,2.17],'10':[39.47,-0.37],'11':[39.47,-6.37],'12':[42.87,-8.54],'13':[40.42,-3.70],'14':[37.99,-1.13],'15':[42.82,-1.65],'16':[43.26,-2.93],'17':[42.46,-2.44],'18':[35.89,-5.32],'19':[35.29,-2.94]};
+  let best=null,bd=Infinity;
+  for(const[id,[la,lo]]of Object.entries(cc)){const d=Math.hypot(userLat-la,userLon-lo);if(d<bd){bd=d;best=id}}
+  if(best){document.getElementById('selCCAA').value=best;document.getElementById('selCCAAHist').value=best;buscarEstaciones()}
+}
+
+function loadLists(){
+  ccaaList=[
+    {IDCCAA:'01',CCAA:'Andalucía'},{IDCCAA:'02',CCAA:'Aragón'},{IDCCAA:'03',CCAA:'Asturias'},
+    {IDCCAA:'04',CCAA:'Baleares'},{IDCCAA:'05',CCAA:'Canarias'},{IDCCAA:'06',CCAA:'Cantabria'},
+    {IDCCAA:'07',CCAA:'Castilla la Mancha'},{IDCCAA:'08',CCAA:'Castilla y León'},
+    {IDCCAA:'09',CCAA:'Cataluña'},{IDCCAA:'10',CCAA:'Comunitat Valenciana'},
+    {IDCCAA:'11',CCAA:'Extremadura'},{IDCCAA:'12',CCAA:'Galicia'},
+    {IDCCAA:'13',CCAA:'Madrid'},{IDCCAA:'14',CCAA:'Murcia'},
+    {IDCCAA:'15',CCAA:'Navarra'},{IDCCAA:'16',CCAA:'País Vasco'},
+    {IDCCAA:'17',CCAA:'La Rioja'},{IDCCAA:'18',CCAA:'Ceuta'},{IDCCAA:'19',CCAA:'Melilla'}
+  ];
+  provList=[
+    {IDPovincia:'02',Provincia:'ALBACETE'},{IDPovincia:'03',Provincia:'ALICANTE'},
+    {IDPovincia:'04',Provincia:'ALMERÍA'},{IDPovincia:'01',Provincia:'ARABA/ÁLAVA'},
+    {IDPovincia:'33',Provincia:'ASTURIAS'},{IDPovincia:'05',Provincia:'ÁVILA'},
+    {IDPovincia:'06',Provincia:'BADAJOZ'},{IDPovincia:'08',Provincia:'BARCELONA'},
+    {IDPovincia:'48',Provincia:'BIZKAIA'},{IDPovincia:'09',Provincia:'BURGOS'},
+    {IDPovincia:'10',Provincia:'CÁCERES'},{IDPovincia:'11',Provincia:'CÁDIZ'},
+    {IDPovincia:'39',Provincia:'CANTABRIA'},{IDPovincia:'12',Provincia:'CASTELLÓN'},
+    {IDPovincia:'51',Provincia:'CEUTA'},{IDPovincia:'13',Provincia:'CIUDAD REAL'},
+    {IDPovincia:'14',Provincia:'CÓRDOBA'},{IDPovincia:'15',Provincia:'A CORUÑA'},
+    {IDPovincia:'16',Provincia:'CUENCA'},{IDPovincia:'20',Provincia:'GIPUZKOA'},
+    {IDPovincia:'17',Provincia:'GIRONA'},{IDPovincia:'18',Provincia:'GRANADA'},
+    {IDPovincia:'19',Provincia:'GUADALAJARA'},{IDPovincia:'21',Provincia:'HUELVA'},
+    {IDPovincia:'22',Provincia:'HUESCA'},{IDPovincia:'23',Provincia:'JAÉN'},
+    {IDPovincia:'24',Provincia:'LEÓN'},{IDPovincia:'25',Provincia:'LLEIDA'},
+    {IDPovincia:'27',Provincia:'LUGO'},{IDPovincia:'28',Provincia:'MADRID'},
+    {IDPovincia:'29',Provincia:'MÁLAGA'},{IDPovincia:'52',Provincia:'MELILLA'},
+    {IDPovincia:'30',Provincia:'MURCIA'},{IDPovincia:'31',Provincia:'NAVARRA'},
+    {IDPovincia:'32',Provincia:'OURENSE'},{IDPovincia:'34',Provincia:'PALENCIA'},
+    {IDPovincia:'35',Provincia:'LAS PALMAS'},{IDPovincia:'36',Provincia:'PONTEVEDRA'},
+    {IDPovincia:'26',Provincia:'LA RIOJA'},{IDPovincia:'37',Provincia:'SALAMANCA'},
+    {IDPovincia:'38',Provincia:'SANTA CRUZ DE TENERIFE'},{IDPovincia:'40',Provincia:'SEGOVIA'},
+    {IDPovincia:'41',Provincia:'SEVILLA'},{IDPovincia:'42',Provincia:'SORIA'},
+    {IDPovincia:'43',Provincia:'TARRAGONA'},{IDPovincia:'44',Provincia:'TERUEL'},
+    {IDPovincia:'45',Provincia:'TOLEDO'},{IDPovincia:'46',Provincia:'VALENCIA'},
+    {IDPovincia:'47',Provincia:'VALLADOLID'},{IDPovincia:'49',Provincia:'ZAMORA'},
+    {IDPovincia:'50',Provincia:'ZARAGOZA'}
+  ];
+  fillSel('selCCAA',ccaaList,'IDCCAA','CCAA');
+  fillSel('selCCAAHist',ccaaList,'IDCCAA','CCAA');
+  fillSel('selProvincia',provList,'IDPovincia','Provincia');
+  ['btnBuscar','btnMaritimos','btnHistorico'].forEach(id=>document.getElementById(id).disabled=false);
+  const ay=new Date();ay.setDate(ay.getDate()-1);
+  document.getElementById('fechaHist').value=ay.toISOString().split('T')[0];
+}
+
+function fillSel(id,list,vk,lk){
+  const s=document.getElementById(id);
+  list.forEach(i=>{const o=document.createElement('option');o.value=i[vk];o.textContent=i[lk];s.appendChild(o)});
+}
+
+function onCCAAChange(){document.getElementById('selCCAAHist').value=document.getElementById('selCCAA').value}
+
+async function buscarEstaciones(){
+  const ccaa=document.getElementById('selCCAA').value;if(!ccaa)return;
+  visibleCount=40;
+  const el=document.getElementById('listaEstaciones');
+  el.innerHTML=spinnerHTML('Cargando estaciones...');
+  ['statsBar','map-container','chartSection'].forEach(id=>document.getElementById(id).style.display='none');
+  document.getElementById('btnVerMas').style.display='none';
+  document.getElementById('badgeCount').textContent='';
+  try{
+    const r=await proxyFetch(`${BASE}/EstacionesTerrestres/FiltroCCAA/${ccaa}`);
+    const data=await r.json();
+    allEstaciones=data.ListaEESSPrecio||[];
+    if(!allEstaciones.length){el.innerHTML=emptyHTML('Sin resultados','No se encontraron estaciones para esta comunidad');return}
+    renderEstadisticas(allEstaciones);
+    renderMapa(allEstaciones);
+    renderGrafica(allEstaciones);
+    renderEstaciones(filtrarLista(allEstaciones));
+  }catch{el.innerHTML=errorHTML()}
+}
+
+function filtrarLista(lista){
+  const q=document.getElementById('inputBuscar').value.toLowerCase().trim();
+  if(!q)return lista;
+  return lista.filter(e=>(e['Rótulo']||'').toLowerCase().includes(q)||(e['Dirección']||'').toLowerCase().includes(q)||(e['Localidad']||'').toLowerCase().includes(q)||(e['Municipio']||'').toLowerCase().includes(q));
+}
+
+function filtrarTarjetas(){if(!allEstaciones.length)return;visibleCount=40;renderEstaciones(filtrarLista(allEstaciones))}
+
+function renderEstaciones(lista){
+  const el=document.getElementById('listaEstaciones');
+  document.getElementById('badgeCount').textContent=`${lista.length} resultados`;
+  if(!lista.length){el.innerHTML=emptyHTML('Sin coincidencias','Prueba con otro término de búsqueda');document.getElementById('btnVerMas').style.display='none';return}
+  const p95s=lista.map(e=>price(e['Precio Gasolina 95 E5'])).filter(Boolean);
+  const minP95=p95s.length?Math.min(...p95s):null;
+  el.innerHTML=lista.slice(0,visibleCount).map(e=>renderCard(e,minP95)).join('');
+  document.getElementById('btnVerMas').style.display=lista.length>visibleCount?'':'none';
+}
+
+function verMas(){visibleCount+=40;renderEstaciones(filtrarLista(allEstaciones))}
+
+function renderCard(e,minP95){
+  const id=e['IDEESS'],isFav=favs.includes(id);
+  const p95=price(e['Precio Gasolina 95 E5']),pD=price(e['Precio Gasoleo A']),p98=price(e['Precio Gasolina 98 E5']),pG=price(e['Precio Gases licuados del petróleo']);
+  const isCheapest=minP95&&p95&&Math.abs(p95-minP95)<0.001;
+  const fuels=[['95 E5',p95,minP95?(p95===minP95?'best-price':p95>minP95*1.05?'worst-price':''):''],['98 E5',p98,''],['Gasoleo A',pD,''],['GLP',pG,'']].filter(([,v])=>v);
+  const pricesHTML=fuels.map(([n,v,c])=>`<div class="price-tag ${c}"><span class="pt-name">${n}</span><span class="pt-val">${v.toFixed(3)}</span></div>`).join('');
+  const lat=e['Latitud'],lon=e['Longitud (WGS84)'];
+  return `<div class="estation-card ${isFav?'fav':''}" id="card-${id}">
+    <div class="estation-card-top">
+      <div class="estation-main">
+        <div class="estation-rotulo">⛽ ${e['Rótulo']||'Gasolinera'}</div>
+        <div class="estation-address">${e['Dirección']||'–'}</div>
+        <div class="estation-location">📍 ${e['Localidad']||e['Municipio']||'–'} · ${e['Provincia']||''}</div>
+      </div>
+      <div class="estation-actions">
+        <button class="fav-btn ${isFav?'active':''}" onclick="toggleFav('${id}',this)">${isFav?'⭐':'☆'}</button>
+        ${isCheapest?'<div class="cheapest-badge">🏆 Más barata</div>':''}
+      </div>
+    </div>
+    <div class="prices-grid">${pricesHTML||'<span style="color:var(--text3);font-size:12px">Sin precios</span>'}</div>
+    <div class="estation-footer">
+      <span class="horario-text">🕐 ${e['Horario']?e['Horario'].substring(0,30):'Sin horario'}</span>
+      ${lat&&lon?`<button class="open-map-btn" onclick="irEnMapa('${lat}','${lon}')">Ver en mapa</button>`:''}
+    </div>
+  </div>`;
+}
+
+function renderEstadisticas(lista){
+  const p95s=lista.map(e=>price(e['Precio Gasolina 95 E5'])).filter(Boolean);
+  document.getElementById('statTotal').textContent=lista.length;
+  if(p95s.length){
+    document.getElementById('statMin95').textContent=Math.min(...p95s).toFixed(3);
+    document.getElementById('statMax95').textContent=Math.max(...p95s).toFixed(3);
+    document.getElementById('statMedia95').textContent=(p95s.reduce((a,b)=>a+b,0)/p95s.length).toFixed(3);
+  }
+  document.getElementById('statsBar').style.display='';
+}
+
+function renderMapa(lista){
+  document.getElementById('map-container').style.display='';
+  if(!mapInstance){
+    mapInstance=L.map('map',{zoomControl:true});
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:18}).addTo(mapInstance);
+  }
+  if(markersLayer)markersLayer.clearLayers();
+  markersLayer=L.layerGroup().addTo(mapInstance);
+  const icon=L.divIcon({className:'',html:'<div style="background:#ff5a1f;width:10px;height:10px;border-radius:50%;border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,.3)"></div>',iconSize:[10,10],iconAnchor:[5,5]});
+  const bounds=[],sample=lista.filter(e=>e['Latitud']&&e['Longitud (WGS84)']).slice(0,300);
+  sample.forEach(e=>{
+    const la=parseFloat(e['Latitud'].replace(',','.')),lo=parseFloat(e['Longitud (WGS84)'].replace(',','.'));
+    if(isNaN(la)||isNaN(lo))return;bounds.push([la,lo]);
+    const p95=price(e['Precio Gasolina 95 E5']),pD=price(e['Precio Gasoleo A']);
+    L.marker([la,lo],{icon}).bindPopup(`<div class="popup-name">⛽ ${e['Rótulo']||'Gasolinera'}</div><div class="popup-addr">${e['Dirección']||''}, ${e['Localidad']||''}</div><div class="popup-prices">${p95?`<div class="popup-price">95: ${p95.toFixed(3)}€</div>`:''} ${pD?`<div class="popup-price">Gasoleo: ${pD.toFixed(3)}€</div>`:''}</div>`).addTo(markersLayer);
+  });
+  if(bounds.length)mapInstance.fitBounds(bounds,{padding:[20,20],maxZoom:10});
+  setTimeout(()=>mapInstance.invalidateSize(),100);
+}
+
+function centrarMapa(){if(userLat&&userLon&&mapInstance){mapInstance.setView([userLat,userLon],13);L.circle([userLat,userLon],{radius:500,color:'#2563eb',fillOpacity:.1}).addTo(markersLayer)}}
+function irEnMapa(latS,lonS){showTab('estaciones');const la=parseFloat(latS.replace(',','.')),lo=parseFloat(lonS.replace(',','.'));if(mapInstance&&!isNaN(la)&&!isNaN(lo)){mapInstance.setView([la,lo],16);document.getElementById('map-container').scrollIntoView({behavior:'smooth'})}}
+
+function renderGrafica(lista){
+  const con95=lista.map(e=>({name:e['Rótulo']||e['Localidad']||'?',p:price(e['Precio Gasolina 95 E5'])})).filter(e=>e.p).sort((a,b)=>a.p-b.p).slice(0,20);
+  if(!con95.length)return;
+  document.getElementById('chartSection').style.display='';
+  const ctx=document.getElementById('myChart').getContext('2d');
+  if(chartInstance)chartInstance.destroy();
+  const mn=Math.min(...con95.map(e=>e.p)),mx=Math.max(...con95.map(e=>e.p));
+  chartInstance=new Chart(ctx,{type:'bar',data:{labels:con95.map(e=>e.name.substring(0,14)),datasets:[{label:'Precio 95 E5 (€/L)',data:con95.map(e=>e.p),backgroundColor:con95.map(e=>e.p===mn?'rgba(16,185,129,.8)':e.p===mx?'rgba(239,68,68,.7)':'rgba(255,90,31,.65)'),borderRadius:6,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.parsed.y.toFixed(3)} €/L`}}},scales:{y:{min:Math.max(0,mn-.05),max:mx+.05,ticks:{callback:v=>v.toFixed(2)+'€',font:{size:10}},grid:{color:'rgba(0,0,0,.05)'}},x:{ticks:{font:{size:9}},grid:{display:false}}}}});
+}
+
+async function buscarMaritimos(){
+  const prov=document.getElementById('selProvincia').value;if(!prov)return;
+  const el=document.getElementById('listaMaritimos');
+  el.innerHTML=spinnerHTML('Cargando postes marítimos...');
+  document.getElementById('badgeMaritimos').textContent='';
+  try{
+    const r=await proxyFetch(`${BASE}/PostesMaritimos/FiltroProvin/${prov}`);
+    const data=await r.json();const lista=data.ListaEESSPrecio||[];
+    document.getElementById('badgeMaritimos').textContent=`${lista.length} postes`;
+    el.innerHTML=lista.length?lista.map(renderMaritimoCard).join(''):emptyHTML('Sin postes marítimos','Esta provincia no tiene postes marítimos.<br>Prueba con Pontevedra, A Coruña o Asturias.');
+  }catch{el.innerHTML=errorHTML()}
+}
+
+function renderMaritimoCard(e){
+  const fuels=[['Gasoleo Mar.',price(e['Precio Gasóleo para uso marítimo'])],['Gasoleo A',price(e['Precio Gasoleo A'])],['Gasolina 95',price(e['Precio Gasolina 95 E5'])]].filter(([,v])=>v);
+  return `<div class="maritimo-card"><div class="maritimo-card-header"><div class="maritimo-icon">⚓</div><div><div class="maritimo-name">${e['Dirección']||e['Localidad']||'Poste marítimo'}</div><div class="maritimo-sub">📍 ${e['Municipio']||e['Localidad']||'–'}</div></div></div><div class="prices-grid">${fuels.length?fuels.map(([n,v])=>`<div class="price-tag"><span class="pt-name">${n}</span><span class="pt-val">${v.toFixed(3)}</span></div>`).join(''):'<span style="color:var(--text3);font-size:12px">Sin precios</span>'}</div></div>`;
+}
+
+async function buscarHistorico(){
+  const ccaa=document.getElementById('selCCAAHist').value,fechaRaw=document.getElementById('fechaHist').value;
+  if(!ccaa||!fechaRaw)return;
+  const[y,m,d]=fechaRaw.split('-'),fecha=`${d}-${m}-${y}`;
+  visibleCountHist=40;
+  const el=document.getElementById('listaHistorico');
+  el.innerHTML=spinnerHTML('Cargando datos históricos...');
+  document.getElementById('chartHistSection').style.display='none';
+  document.getElementById('btnVerMasHist').style.display='none';
+  try{
+    const r=await proxyFetch(`${BASE}/EstacionesTerrestresHist/FiltroCCAA/${fecha}/${ccaa}`);
+    const data=await r.json();allHistorico=data.ListaEESSPrecio||[];
+    document.getElementById('badgeHistorico').textContent=`${allHistorico.length} registros · ${d}/${m}/${y}`;
+    if(!allHistorico.length){el.innerHTML=emptyHTML('Sin datos','No hay registros para esta fecha y comunidad');return}
+    renderGraficaHist(allHistorico,`${d}/${m}/${y}`);
+    renderHistorico(allHistorico);
+  }catch{el.innerHTML=errorHTML()}
+}
+
+function renderHistorico(lista){
+  const el=document.getElementById('listaHistorico');
+  const p95s=lista.map(e=>price(e['Precio Gasolina 95 E5'])).filter(Boolean);
+  const minP95=p95s.length?Math.min(...p95s):null;
+  el.innerHTML=lista.slice(0,visibleCountHist).map(e=>renderCard(e,minP95)).join('');
+  document.getElementById('btnVerMasHist').style.display=lista.length>visibleCountHist?'':'none';
+}
+
+function verMasHist(){visibleCountHist+=40;renderHistorico(allHistorico)}
+
+function renderGraficaHist(lista,fechaLabel){
+  const fueles=[{key:'Precio Gasolina 95 E5',label:'G. 95 E5',color:'rgba(255,90,31,.75)'},{key:'Precio Gasolina 98 E5',label:'G. 98 E5',color:'rgba(255,150,0,.75)'},{key:'Precio Gasoleo A',label:'Gasoleo A',color:'rgba(37,99,235,.75)'},{key:'Precio Gases licuados del petróleo',label:'GLP',color:'rgba(16,185,129,.75)'}];
+  const activos=fueles.filter(f=>lista.some(e=>price(e[f.key])));
+  const medias=activos.map(f=>{const vs=lista.map(e=>price(e[f.key])).filter(Boolean);return vs.reduce((a,b)=>a+b,0)/vs.length});
+  if(!activos.length)return;
+  document.getElementById('chartHistSection').style.display='';
+  document.getElementById('chartHistSubtitle').textContent=`Media por carburante · ${fechaLabel}`;
+  const ctx=document.getElementById('chartHist').getContext('2d');
+  if(chartHistInstance)chartHistInstance.destroy();
+  chartHistInstance=new Chart(ctx,{type:'bar',data:{labels:activos.map(f=>f.label),datasets:[{label:'€/L',data:medias,backgroundColor:activos.map(f=>f.color),borderRadius:8,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v.toFixed(2)+'€',font:{size:10}},grid:{color:'rgba(0,0,0,.05)'}},x:{grid:{display:false},ticks:{font:{size:11}}}}}});
+}
+
+function toggleFav(id,btn){
+  const idx=favs.indexOf(id);
+  if(idx>=0){favs.splice(idx,1);btn.textContent='☆';btn.classList.remove('active');document.getElementById('card-'+id)?.classList.remove('fav');showToast('Eliminada de favoritos')}
+  else{favs.push(id);btn.textContent='⭐';btn.classList.add('active');document.getElementById('card-'+id)?.classList.add('fav');showToast('⭐ Añadida a favoritos')}
+  localStorage.setItem('gasoFavs',JSON.stringify(favs));
+  document.getElementById('badgeFavs').textContent=favs.length>0?favs.length:'';
+}
+
+function renderFavs(){
+  const el=document.getElementById('listaFavoritos');
+  document.getElementById('badgeFavs').textContent=favs.length>0?favs.length:'';
+  if(!favs.length){el.innerHTML='<div class="empty-favs"><div class="icon">⭐</div><div class="title">Sin favoritas aún</div><div class="sub">Toca la estrella ☆ en cualquier<br>gasolinera para guardarla aquí</div></div>';return}
+  const favCards=allEstaciones.filter(e=>favs.includes(e['IDEESS']));
+  if(!favCards.length){el.innerHTML='<div class="state-box"><span class="state-icon">🔄</span><div class="state-title">Busca primero</div><div class="state-sub">Haz una búsqueda de estaciones<br>para ver tus favoritas aquí</div></div>';return}
+  const p95s=favCards.map(e=>price(e['Precio Gasolina 95 E5'])).filter(Boolean);
+  const minP95=p95s.length?Math.min(...p95s):null;
+  el.innerHTML=favCards.map(e=>renderCard(e,minP95)).join('');
+}
+
+function spinnerHTML(txt){return`<div class="spinner-wrap"><div class="spinner"></div><div class="spinner-text">${txt}</div></div>`}
+function emptyHTML(t,s){return`<div class="state-box"><span class="state-icon">🔍</span><div class="state-title">${t}</div><div class="state-sub">${s}</div></div>`}
+function errorHTML(){return`<div class="state-box"><span class="state-icon">⚠️</span><div class="state-title">Error de conexión</div><div class="state-sub">No se pudieron cargar los datos.<br>Comprueba tu conexión e inténtalo de nuevo.</div></div>`}
+
+if(navigator.geolocation){navigator.geolocation.getCurrentPosition(onGeoOK,onGeoErr,{enableHighAccuracy:true,timeout:10000})}else{onGeoErr()}
+</script>
+</body>
+</html>
