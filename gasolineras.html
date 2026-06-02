@@ -346,8 +346,7 @@ async function buscarEstaciones(){
   document.getElementById('btnVerMas').style.display='none';
   document.getElementById('badgeCount').textContent='';
   try{
-    const r=await proxyFetch(`${BASE}/EstacionesTerrestres/FiltroCCAA/${ccaa}`);
-    const data=await r.json();
+    const data=await proxyFetch(`${BASE}/EstacionesTerrestres/FiltroCCAA/${ccaa}`);
     allEstaciones=data.ListaEESSPrecio||[];
     if(!allEstaciones.length){el.innerHTML=emptyHTML('Sin resultados','No se encontraron estaciones para esta comunidad');return}
     renderEstadisticas(allEstaciones);
@@ -454,8 +453,7 @@ async function buscarMaritimos(){
   el.innerHTML=spinnerHTML('Cargando postes marítimos...');
   document.getElementById('badgeMaritimos').textContent='';
   try{
-    const r=await proxyFetch(`${BASE}/PostesMaritimos/FiltroProvin/${prov}`);
-    const data=await r.json();const lista=data.ListaEESSPrecio||[];
+    const data=await proxyFetch(`${BASE}/PostesMaritimos/FiltroProvin/${prov}`);const lista=data.ListaEESSPrecio||[];
     document.getElementById('badgeMaritimos').textContent=`${lista.length} postes`;
     el.innerHTML=lista.length?lista.map(renderMaritimoCard).join(''):emptyHTML('Sin postes marítimos','Esta provincia no tiene postes marítimos.<br>Prueba con Pontevedra, A Coruña o Asturias.');
   }catch{el.innerHTML=errorHTML()}
@@ -476,8 +474,7 @@ async function buscarHistorico(){
   document.getElementById('chartHistSection').style.display='none';
   document.getElementById('btnVerMasHist').style.display='none';
   try{
-    const r=await proxyFetch(`${BASE}/EstacionesTerrestresHist/FiltroCCAA/${fecha}/${ccaa}`);
-    const data=await r.json();allHistorico=data.ListaEESSPrecio||[];
+    const data=await proxyFetch(`${BASE}/EstacionesTerrestresHist/FiltroCCAA/${fecha}/${ccaa}`);allHistorico=data.ListaEESSPrecio||[];
     document.getElementById('badgeHistorico').textContent=`${allHistorico.length} registros · ${d}/${m}/${y}`;
     if(!allHistorico.length){el.innerHTML=emptyHTML('Sin datos','No hay registros para esta fecha y comunidad');return}
     renderGraficaHist(allHistorico,`${d}/${m}/${y}`);
